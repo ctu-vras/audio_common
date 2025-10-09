@@ -353,17 +353,20 @@ class SoundPlayNode(rclpy.node.Node):
                     prefix='sound_play', suffix='.wav')
                 txtfilename = txtfile.name
                 os.close(wavfile)
+                encoding = 'ISO-8859-15'
                 if data.arg2 == '':
                     voice = self.default_voice
                 else:
                     voice = data.arg2
+                    if ':' in voice:
+                        voice, encoding = voice.split(':', maxsplit=1)
                 try:
                     try:
                         if hasattr(data.arg, 'decode'):
                             txtfile.write(
-                                data.arg.decode('UTF-8').encode('ISO-8859-15'))
+                                data.arg.decode('UTF-8').encode(encoding))
                         else:
-                            txtfile.write(data.arg.encode('ISO-8859-15'))
+                            txtfile.write(data.arg.encode(encoding))
                     except UnicodeEncodeError:
                         if hasattr(data.arg, 'decode'):
                             txtfile.write(data.arg)
@@ -542,17 +545,17 @@ class SoundPlayNode(rclpy.node.Node):
                     success = True
                     while sound.get_playing():
                         sound.update()
+                        feedback = SoundRequestAction.Feedback()
+                        feedback.playing = sound.get_playing()
+                        feedback.stamp = (
+                            self.get_clock().now() - start_time).to_msg()
+                        goal_handle.publish_feedback(feedback)
                         if not goal_handle.is_active:
                             self.get_logger().info(
                                 'sound_play action: Preempted')
                             sound.stop()
                             success = False
                             break
-                        feedback = SoundRequestAction.Feedback()
-                        feedback.playing = sound.get_playing()
-                        feedback.stamp = (
-                            self.get_clock().now() - start_time).to_msg()
-                        goal_handle.publish_feedback(feedback)
                         self.sleep(1.0 / self.loop_rate)
                     if success:
                         result.playing = feedback.playing
